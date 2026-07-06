@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Credit Card Spending Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-icon">₹</div>
+                <div>
+                    <h2>SpendIQ</h2>
+                    <p>Credit Card Analytics</p>
+                </div>
+            </div>
+            <nav class="nav-links">
+                <a href="#overview" class="active">Overview</a>
+                <a href="#charts">Charts</a>
+                <a href="#categories">Category Analysis</a>
+                <a href="#transactions">Transactions</a>
+            </nav>
+            <div class="side-card">
+                <span>Dataset</span>
+                <strong>{{ dashboard.transaction_count }} records</strong>
+                <p>Use filters to analyze spend by customer, city, channel, card type, and risk.</p>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <section class="hero" id="overview">
+                <div>
+                    <h1>Credit Card Spending Analysis</h1>
+                    
+                </div>
+                <div class="hero-badge">
+                    <span>Total Filtered Spend</span>
+                    <strong>{{ dashboard.cards[1].value }}</strong>
+                </div>
+            </section>
+
+            <section class="filter-panel">
+                <form method="GET" action="/" class="filters">
+                    <div class="filter-field wide">
+                        <label>Search</label>
+                        <input type="text" name="search" placeholder="Merchant, city, transaction ID..." value="{{ selected.search if selected.search != 'all' else '' }}">
+                    </div>
+
+                    <div class="filter-field">
+                        <label>Category</label>
+                        <select name="category">
+                            <option value="all">All</option>
+                            {% for value in filters.Category %}
+                                <option value="{{ value }}" {% if selected.category == value %}selected{% endif %}>{{ value }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="filter-field">
+                        <label>City</label>
+                        <select name="city">
+                            <option value="all">All</option>
+                            {% for value in filters.City %}
+                                <option value="{{ value }}" {% if selected.city == value %}selected{% endif %}>{{ value }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="filter-field">
+                        <label>Card Type</label>
+                        <select name="card_type">
+                            <option value="all">All</option>
+                            {% for value in filters.Card_Type %}
+                                <option value="{{ value }}" {% if selected.card_type == value %}selected{% endif %}>{{ value }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="filter-field">
+                        <label>Channel</label>
+                        <select name="payment_channel">
+                            <option value="all">All</option>
+                            {% for value in filters.Payment_Channel %}
+                                <option value="{{ value }}" {% if selected.payment_channel == value %}selected{% endif %}>{{ value }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="filter-field">
+                        <label>Risk</label>
+                        <select name="risk_flag">
+                            <option value="all">All</option>
+                            {% for value in filters.Risk_Flag %}
+                                <option value="{{ value }}" {% if selected.risk_flag == value %}selected{% endif %}>{{ value }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="filter-actions">
+                        <button type="submit">Apply Filters</button>
+                        <a href="/" class="reset-btn">Reset</a>
+                    </div>
+                </form>
+            </section>
+
+            <section class="kpi-grid">
+                {% for card in dashboard.cards %}
+                    <article class="kpi-card">
+                        <div class="kpi-top">
+                            <span>{{ card.label }}</span>
+                            <div class="kpi-icon">{{ card.icon }}</div>
+                        </div>
+                        <strong>{{ card.value }}</strong>
+                        <p>{{ card.hint }}</p>
+                    </article>
+                {% endfor %}
+            </section>
+
+            <section class="charts-grid" id="charts">
+                <article class="chart-card large">
+                    <div class="card-header">
+                        <div>
+                            <h3>Monthly Spend Trend</h3>
+                            <p>Spend and transaction volume by month</p>
+                        </div>
+                    </div>
+                    <canvas id="monthlySpendChart"></canvas>
+                </article>
+
+                <article class="chart-card">
+                    <div class="card-header">
+                        <div>
+                            <h3>Spend by Category</h3>
+                            <p>Top spend categories</p>
+                        </div>
+                    </div>
+                    <canvas id="categoryChart"></canvas>
+                </article>
+
+                <article class="chart-card">
+                    <div class="card-header">
+                        <div>
+                            <h3>Payment Channel</h3>
+                            <p>Where customers spend</p>
+                        </div>
+                    </div>
+                    <canvas id="channelChart"></canvas>
+                </article>
+
+                <article class="chart-card">
+                    <div class="card-header">
+                        <div>
+                            <h3>City-wise Spend</h3>
+                            <p>Top cities by amount</p>
+                        </div>
+                    </div>
+                    <canvas id="cityChart"></canvas>
+                </article>
+
+                <article class="chart-card">
+                    <div class="card-header">
+                        <div>
+                            <h3>Card Type Spend</h3>
+                            <p>Spend by card tier</p>
+                        </div>
+                    </div>
+                    <canvas id="cardTypeChart"></canvas>
+                </article>
+
+                <article class="chart-card">
+                    <div class="card-header">
+                        <div>
+                            <h3>Risk Distribution</h3>
+                            <p>Low, medium, and high risk transactions</p>
+                        </div>
+                    </div>
+                    <canvas id="riskChart"></canvas>
+                </article>
+            </section>
+
+            <section class="analysis-grid" id="categories">
+                <article class="table-card">
+                    <div class="card-header">
+                        <div>
+                            <h3>Category Performance</h3>
+                            <p>Spend, average transaction value, and transaction count</p>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Category</th>
+                                    <th>Transactions</th>
+                                    <th>Total Spend</th>
+                                    <th>Avg. Transaction</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in dashboard.category_stats %}
+                                    <tr>
+                                        <td>{{ row.Category }}</td>
+                                        <td>{{ row.Transactions }}</td>
+                                        <td>{{ row.Spend_INR }}</td>
+                                        <td>{{ row.Avg_Txn_INR }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+
+                <article class="insight-card">
+                    <h3>Business Insights</h3>
+                    <div class="insight-list">
+                        <div>
+                            <span>01</span>
+                            <p>Shopping and travel generally drive higher total spend and should be tracked for offers and reward campaigns.</p>
+                        </div>
+                        <div>
+                            <span>02</span>
+                            <p>High-risk and overdue transactions help identify accounts that need follow-up or better payment reminders.</p>
+                        </div>
+                        <div>
+                            <span>03</span>
+                            <p>Payment channel analysis shows whether customers prefer online, POS, tap-to-pay, ATM, or auto-debit transactions.</p>
+                        </div>
+                        <div>
+                            <span>04</span>
+                            <p>City and card-type trends can support location-based campaigns and premium card targeting.</p>
+                        </div>
+                    </div>
+                </article>
+            </section>
+
+            <section class="table-card full" id="transactions">
+                <div class="card-header">
+                    <div>
+                        <h3>Recent Transactions</h3>
+                        <p>Showing latest 150 filtered records for fast loading</p>
+                    </div>
+                </div>
+                <div class="table-wrapper transaction-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Date</th>
+                                <th>Card</th>
+                                <th>Merchant</th>
+                                <th>Category</th>
+                                <th>City</th>
+                                <th>Channel</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Risk</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in dashboard.transactions %}
+                                <tr>
+                                    <td>{{ row.Transaction_ID }}</td>
+                                    <td>{{ row.Transaction_Date }}</td>
+                                    <td>{{ row.Card_Type }}</td>
+                                    <td>{{ row.Merchant }}</td>
+                                    <td>{{ row.Category }}</td>
+                                    <td>{{ row.City }}</td>
+                                    <td>{{ row.Payment_Channel }}</td>
+                                    <td>₹{{ "{:,.0f}".format(row.Amount_INR or 0) }}</td>
+                                    <td><span class="pill status-{{ row.Payment_Status | lower }}">{{ row.Payment_Status }}</span></td>
+                                    <td><span class="pill risk-{{ row.Risk_Flag | lower }}">{{ row.Risk_Flag }}</span></td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const chartData = {{ chart_data | safe }};
+
+        const rupeeFormatter = (value) => {
+            const number = Number(value || 0);
+            if (Math.abs(number) >= 10000000) return `₹${(number / 10000000).toFixed(2)} Cr`;
+            if (Math.abs(number) >= 100000) return `₹${(number / 100000).toFixed(2)} L`;
+            if (Math.abs(number) >= 1000) return `₹${(number / 1000).toFixed(1)} K`;
+            return `₹${number.toLocaleString('en-IN')}`;
+        };
+
+        const baseOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { labels: { color: '#dbeafe', boxWidth: 12, font: { family: 'Inter' } } },
+                tooltip: {
+                    backgroundColor: '#0f172a',
+                    borderColor: 'rgba(255,255,255,0.14)',
+                    borderWidth: 1,
+                    titleColor: '#ffffff',
+                    bodyColor: '#e2e8f0',
+                    callbacks: {
+                        label: function(context) {
+                            const label = context.dataset.label || '';
+                            const value = context.parsed.y ?? context.parsed ?? 0;
+                            if (label.toLowerCase().includes('transaction') || context.chart.canvas.id === 'riskChart') {
+                                return `${label}: ${Number(value).toLocaleString('en-IN')}`;
+                            }
+                            return `${label}: ${rupeeFormatter(value)}`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } },
+                y: { ticks: { color: '#94a3b8', callback: rupeeFormatter }, grid: { color: 'rgba(148,163,184,0.1)' } }
+            }
+        };
+
+        function gradient(ctx, color1, color2) {
+            const chart = ctx.chart;
+            const {ctx: canvasCtx, chartArea} = chart;
+            if (!chartArea) return color1;
+            const gradient = canvasCtx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+            gradient.addColorStop(0, color1);
+            gradient.addColorStop(1, color2);
+            return gradient;
+        }
+
+        new Chart(document.getElementById('monthlySpendChart'), {
+            type: 'line',
+            data: {
+                labels: chartData.monthly_spend.labels,
+                datasets: [
+                    {
+                        label: 'Spend',
+                        data: chartData.monthly_spend.spend,
+                        borderWidth: 3,
+                        tension: 0.35,
+                        fill: true,
+                        backgroundColor: (ctx) => gradient(ctx, 'rgba(59, 130, 246, 0.35)', 'rgba(59, 130, 246, 0.02)'),
+                        borderColor: '#60a5fa',
+                        pointBackgroundColor: '#ffffff'
+                    },
+                    {
+                        label: 'Cashback',
+                        data: chartData.monthly_spend.cashback,
+                        borderWidth: 2,
+                        tension: 0.35,
+                        borderColor: '#22c55e',
+                        backgroundColor: 'rgba(34, 197, 94, 0.18)'
+                    }
+                ]
+            },
+            options: baseOptions
+        });
+
+        function barChart(canvasId, labels, values, label, color) {
+            new Chart(document.getElementById(canvasId), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: label,
+                        data: values,
+                        borderRadius: 10,
+                        borderSkipped: false,
+                        backgroundColor: color,
+                    }]
+                },
+                options: baseOptions
+            });
+        }
+
+        barChart('categoryChart', chartData.category_spend.labels, chartData.category_spend.values, 'Spend', '#38bdf8');
+        barChart('channelChart', chartData.payment_channel.labels, chartData.payment_channel.values, 'Spend', '#a78bfa');
+        barChart('cityChart', chartData.city_spend.labels, chartData.city_spend.values, 'Spend', '#fb7185');
+        barChart('cardTypeChart', chartData.card_type.labels, chartData.card_type.values, 'Spend', '#fbbf24');
+
+        new Chart(document.getElementById('riskChart'), {
+            type: 'doughnut',
+            data: {
+                labels: chartData.risk.labels,
+                datasets: [{
+                    label: 'Transactions',
+                    data: chartData.risk.values,
+                    backgroundColor: ['#22c55e', '#f59e0b', '#ef4444'],
+                    borderColor: '#0f172a',
+                    borderWidth: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: baseOptions.plugins
+            }
+        });
+    </script>
+</body>
+</html>
